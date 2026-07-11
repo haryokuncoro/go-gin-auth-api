@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 
+	_ "github.com/haryokuncoro/go-gin-auth-api/docs"
 	"github.com/haryokuncoro/go-gin-auth-api/internal/config"
 	"github.com/haryokuncoro/go-gin-auth-api/internal/db"
 	"github.com/haryokuncoro/go-gin-auth-api/internal/handler"
