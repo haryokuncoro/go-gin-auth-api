@@ -1,0 +1,67 @@
+# ---------------------------------------------------------------------------
+# Go Binaries and Build Artifacts
+# ---------------------------------------------------------------------------
+# Compiled binaries (add your specific main binary name if preferred)
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+main
+server
+
+# Test binaries and test coverage reports
+*.test
+*.out
+c.out
+coverage.txt
+
+# ---------------------------------------------------------------------------
+# Gin & Application Configurations
+# ---------------------------------------------------------------------------
+# Sensitive configuration files containing API keys or database passwords
+.env
+*.env
+config.yaml
+config.json
+!config.example.yaml
+!config.example.json
+
+# Application runtime logs
+*.log
+logs/
+
+# ---------------------------------------------------------------------------
+# Go Modules & Dependencies
+# ---------------------------------------------------------------------------
+# Keep go.mod and go.sum tracked. 
+# Uncomment the line below if you intentionally vendor dependencies locally.
+# vendor/
+
+# ---------------------------------------------------------------------------
+# Hot-Reload Tools (e.g., Air)
+# ---------------------------------------------------------------------------
+# Temporary build directories generated during development hot-reloads
+/tmp/
+bin/
+
+# ---------------------------------------------------------------------------
+# IDEs and Editors
+# ---------------------------------------------------------------------------
+# JetBrains (GoLand, IntelliJ)
+.idea/
+*.iml
+
+# Visual Studio Code
+.vscode/
+!.vscode/extensions.json
+*.code-workspace
+
+# ---------------------------------------------------------------------------
+# OS Generated Files
+# ---------------------------------------------------------------------------
+.DS_Store
+.DS_Store?
+ehthumbs.db
+Icon?
+Thumbs.db
