@@ -28,8 +28,8 @@ func (m *mockAuthService) Register(ctx context.Context, req models.RegisterReque
 	return args.Get(0).(*models.UserResponse), args.Error(1)
 }
 
-func (m *mockAuthService) Login(ctx context.Context, req models.LoginRequest) (string, error) {
-	args := m.Called(ctx, req)
+func (m *mockAuthService) Login(ctx context.Context, req models.LoginRequest, meta models.LoginMeta) (string, error) {
+	args := m.Called(ctx, req, meta)
 	return args.String(0), args.Error(1)
 }
 
@@ -74,7 +74,7 @@ func TestRegisterHandler_ValidationError(t *testing.T) {
 
 func TestLoginHandler_Success(t *testing.T) {
 	svc := new(mockAuthService)
-	svc.On("Login", mock.Anything, mock.Anything).Return("fake.jwt.token", nil)
+	svc.On("Login", mock.Anything, mock.Anything, mock.Anything).Return("fake.jwt.token", nil)
 
 	r := setupRouter(svc)
 	body, _ := json.Marshal(models.LoginRequest{Email: "a@b.com", Password: "password123"})
@@ -90,7 +90,7 @@ func TestLoginHandler_Success(t *testing.T) {
 
 func TestLoginHandler_InvalidCredentials(t *testing.T) {
 	svc := new(mockAuthService)
-	svc.On("Login", mock.Anything, mock.Anything).Return("", service.ErrInvalidCredentials)
+	svc.On("Login", mock.Anything, mock.Anything, mock.Anything).Return("", service.ErrInvalidCredentials)
 
 	r := setupRouter(svc)
 	body, _ := json.Marshal(models.LoginRequest{Email: "a@b.com", Password: "wrong"})

@@ -33,6 +33,15 @@ func (m *mockUserRepo) GetUserByEmail(ctx context.Context, email string) (*model
 	return args.Get(0).(*models.User), args.Error(1)
 }
 
+type mockLoginHistoryRepo struct {
+	mock.Mock
+}
+
+func (m *mockLoginHistoryRepo) CreateLoginHistory(ctx context.Context, h *models.LoginHistory) error {
+	args := m.Called(ctx, h)
+	return args.Error(0)
+}
+
 type mockEmailService struct {
 	mock.Mock
 }
@@ -55,7 +64,7 @@ func TestRegister_Success(t *testing.T) {
 		done <- struct{}{}
 	}).Return()
 
-	svc := service.NewAuthService(repo, "secret", time.Hour, newTestLogger(), emailSvc)
+	svc := service.NewAuthService(repo, new(mockLoginHistoryRepo), "secret", time.Hour, newTestLogger(), emailSvc)
 
 	resp, err := svc.Register(context.Background(), models.RegisterRequest{
 		Email:    "test@example.com",
@@ -81,7 +90,7 @@ func TestRegister_EmailTaken(t *testing.T) {
 	repo.On("CreateUser", mock.Anything, mock.Anything).Return(repository.ErrEmailAlreadyExists)
 
 	emailSvc := new(mockEmailService)
-	svc := service.NewAuthService(repo, "secret", time.Hour, newTestLogger(), emailSvc)
+	svc := service.NewAuthService(repo, new(mockLoginHistoryRepo), "secret", time.Hour, newTestLogger(), emailSvc)
 
 	_, err := svc.Register(context.Background(), models.RegisterRequest{
 		Email:    "taken@example.com",
@@ -100,16 +109,31 @@ func TestLogin_Success(t *testing.T) {
 		PasswordHash: string(hash),
 	}, nil)
 
+	done := make(chan struct{}, 1)
+	historyRepo := new(mockLoginHistoryRepo)
+	historyRepo.On("CreateLoginHistory", mock.Anything, mock.AnythingOfType("*models.LoginHistory")).Run(func(args mock.Arguments) {
+		done <- struct{}{}
+	}).Return(nil)
+
 	emailSvc := new(mockEmailService)
-	svc := service.NewAuthService(repo, "secret", time.Hour, newTestLogger(), emailSvc)
+	svc := service.NewAuthService(repo, historyRepo, "secret", time.Hour, newTestLogger(), emailSvc)
 
 	token, err := svc.Login(context.Background(), models.LoginRequest{
 		Email:    "test@example.com",
 		Password: "password123",
-	})
+	}, models.LoginMeta{IPAddress: "127.0.0.1", UserAgent: "test-agent"})
 
 	require.NoError(t, err)
 	assert.NotEmpty(t, token)
+
+	select {
+	case <-done:
+		// login history recorded
+	case <-time.After(1 * time.Second):
+		t.Fatal("login history was not recorded")
+	}
+
+	historyRepo.AssertExpectations(t)
 }
 
 func TestLogin_InvalidPassword(t *testing.T) {
@@ -122,12 +146,12 @@ func TestLogin_InvalidPassword(t *testing.T) {
 	}, nil)
 
 	emailSvc := new(mockEmailService)
-	svc := service.NewAuthService(repo, "secret", time.Hour, newTestLogger(), emailSvc)
+	svc := service.NewAuthService(repo, new(mockLoginHistoryRepo), "secret", time.Hour, newTestLogger(), emailSvc)
 
 	_, err := svc.Login(context.Background(), models.LoginRequest{
 		Email:    "test@example.com",
 		Password: "wrongpass",
-	})
+	}, models.LoginMeta{})
 
 	assert.ErrorIs(t, err, service.ErrInvalidCredentials)
   }
@@ -137,12 +161,12 @@ func TestLogin_UserNotFound(t *testing.T) {
 	repo.On("GetUserByEmail", mock.Anything, "missing@example.com").Return(nil, repository.ErrUserNotFound)
 
 	emailSvc := new(mockEmailService)
-	svc := service.NewAuthService(repo, "secret", time.Hour, newTestLogger(), emailSvc)
+	svc := service.NewAuthService(repo, new(mockLoginHistoryRepo), "secret", time.Hour, newTestLogger(), emailSvc)
 
 	_, err := svc.Login(context.Background(), models.LoginRequest{
 		Email:    "missing@example.com",
 		Password: "whatever",
-	})
+	}, models.LoginMeta{})
 
 	assert.ErrorIs(t, err, service.ErrInvalidCredentials)
 }

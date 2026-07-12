@@ -20,19 +20,27 @@ var (
 
 type AuthService interface {
 	Register(ctx context.Context, req models.RegisterRequest) (*models.UserResponse, error)
-	Login(ctx context.Context, req models.LoginRequest) (string, error)
+	Login(ctx context.Context, req models.LoginRequest, meta models.LoginMeta) (string, error)
 }
 
 type authService struct {
-	repo         repository.UserRepository
-	jwtSecret    string
-	jwtExpiry    time.Duration
-	logger       *slog.Logger
-	emailService EmailService
+	repo             repository.UserRepository
+	loginHistoryRepo repository.LoginHistoryRepository
+	jwtSecret        string
+	jwtExpiry        time.Duration
+	logger           *slog.Logger
+	emailService     EmailService
 }
 
-func NewAuthService(repo repository.UserRepository, jwtSecret string, jwtExpiry time.Duration, logger *slog.Logger, emailService EmailService) AuthService {
-	return &authService{repo: repo, jwtSecret: jwtSecret, jwtExpiry: jwtExpiry, logger: logger, emailService: emailService}
+func NewAuthService(repo repository.UserRepository, loginHistoryRepo repository.LoginHistoryRepository, jwtSecret string, jwtExpiry time.Duration, logger *slog.Logger, emailService EmailService) AuthService {
+	return &authService{
+		repo:             repo,
+		loginHistoryRepo: loginHistoryRepo,
+		jwtSecret:        jwtSecret,
+		jwtExpiry:        jwtExpiry,
+		logger:           logger,
+		emailService:     emailService,
+	}
 }
 
 func (s *authService) Register(ctx context.Context, req models.RegisterRequest) (*models.UserResponse, error) {
@@ -62,7 +70,7 @@ func (s *authService) Register(ctx context.Context, req models.RegisterRequest) 
 	return &models.UserResponse{ID: user.ID, Email: user.Email}, nil
 }
 
-func (s *authService) Login(ctx context.Context, req models.LoginRequest) (string, error) {
+func (s *authService) Login(ctx context.Context, req models.LoginRequest, meta models.LoginMeta) (string, error) {
 	user, err := s.repo.GetUserByEmail(ctx, req.Email)
 	if err != nil {
 		if errors.Is(err, repository.ErrUserNotFound) {
@@ -82,7 +90,23 @@ func (s *authService) Login(ctx context.Context, req models.LoginRequest) (strin
 		return "", err
 	}
 
+	go s.recordLoginHistory(context.Background(), user.ID, meta)
+
 	return token, nil
+}
+
+func (s *authService) recordLoginHistory(ctx context.Context, userID string, meta models.LoginMeta) {
+	history := &models.LoginHistory{
+		ID:        uuid.NewString(),
+		UserID:    userID,
+		IPAddress: meta.IPAddress,
+		UserAgent: meta.UserAgent,
+		CreatedAt: time.Now().UTC(),
+	}
+
+	if err := s.loginHistoryRepo.CreateLoginHistory(ctx, history); err != nil {
+		s.logger.Error("failed to record login history", "error", err, "user_id", userID)
+	}
 }
 
 func (s *authService) generateToken(userID string) (string, error) {
