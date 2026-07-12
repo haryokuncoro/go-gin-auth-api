@@ -34,7 +34,8 @@ func main() {
 	defer pool.Close()
 
 	userRepo := repository.NewPostgresUserRepository(pool)
-	authSvc := service.NewAuthService(userRepo, cfg.JWTSecret, cfg.JWTExpiry, logger)
+	emailSvc := service.NewEmailService(logger)
+	authSvc := service.NewAuthService(userRepo, cfg.JWTSecret, cfg.JWTExpiry, logger, emailSvc)
 	authHandler := handler.NewAuthHandler(authSvc)
 
 	r := router.New(authHandler, logger)

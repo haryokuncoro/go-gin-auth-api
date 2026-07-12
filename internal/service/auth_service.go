@@ -24,14 +24,15 @@ type AuthService interface {
 }
 
 type authService struct {
-	repo      repository.UserRepository
-	jwtSecret string
-	jwtExpiry time.Duration
-	logger    *slog.Logger
+	repo         repository.UserRepository
+	jwtSecret    string
+	jwtExpiry    time.Duration
+	logger       *slog.Logger
+	emailService EmailService
 }
 
-func NewAuthService(repo repository.UserRepository, jwtSecret string, jwtExpiry time.Duration, logger *slog.Logger) AuthService {
-	return &authService{repo: repo, jwtSecret: jwtSecret, jwtExpiry: jwtExpiry, logger: logger}
+func NewAuthService(repo repository.UserRepository, jwtSecret string, jwtExpiry time.Duration, logger *slog.Logger, emailService EmailService) AuthService {
+	return &authService{repo: repo, jwtSecret: jwtSecret, jwtExpiry: jwtExpiry, logger: logger, emailService: emailService}
 }
 
 func (s *authService) Register(ctx context.Context, req models.RegisterRequest) (*models.UserResponse, error) {
@@ -55,6 +56,8 @@ func (s *authService) Register(ctx context.Context, req models.RegisterRequest) 
 		s.logger.Error("failed to create user", "error", err)
 		return nil, err
 	}
+
+	go s.emailService.SendWelcomeEmail(context.Background(), user.Email)
 
 	return &models.UserResponse{ID: user.ID, Email: user.Email}, nil
 }
